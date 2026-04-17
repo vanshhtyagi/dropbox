@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drag & Drop Playground</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:           #ffffff;
+  --bg2:          #f6f6f6;
+  --bg3:          #eeeeee;
+  --text:         #111111;
+  --text2:        #555555;
+  --text3:        #888888;
+  --border:       rgba(0,0,0,0.11);
+  --border2:      rgba(0,0,0,0.22);
+  --radius:       8px;
+  --radius-lg:    12px;
+  --font:         -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:      #1c1c1c;
+    --bg2:     #262626;
+    --bg3:     #303030;
+    --text:    #f0f0f0;
+    --text2:   #aaaaaa;
+    --text3:   #666666;
+    --border:  rgba(255,255,255,0.09);
+    --border2: rgba(255,255,255,0.20);
+  }
+}
+
+body {
+  font-family: var(--font);
+  font-size: 13px;
+  background: var(--bg3);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 24px 20px 48px;
+}
+
+/* ── header ── */
+header {
+  max-width: 1160px;
+  margin: 0 auto 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.title { font-size: 20px; font-weight: 500; color: var(--text); }
+.subtitle { font-size: 13px; color: var(--text2); margin-top: 3px; }
+.stats { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.stat {
+  background: var(--bg);
+  border: 0.5px solid var(--border2);
+  border-radius: var(--radius);
+  padding: 6px 14px;
+  font-size: 12px;
+  color: var(--text2);
+}
+.stat b { color: var(--text); font-weight: 500; }
+#btnReset {
+  font-size: 12px;
+  color: var(--text2);
+  background: var(--bg);
+  border: 0.5px solid var(--border2);
+  border-radius: var(--radius);
+  padding: 6px 16px;
+  cursor: pointer;
+  font-family: var(--font);
+}
+#btnReset:hover { background: var(--bg2); }
+
+/* ── two-column layout ── */
+.layout {
+  max-width: 1160px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 820px) {
+  .layout { grid-template-columns: 1fr; }
+}
+
+/* ── panels ── */
+.panel {
+  background: var(--bg);
+  border: 0.5px solid var(--border2);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  position: sticky;
+  top: 20px;
+}
+.panel-title {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  margin-bottom: 14px;
+}
+
+/* ── section labels inside source panel ── */
+.sec-label {
+  font-size: 11px;
+  color: var(--text3);
+  margin: 14px 0 6px;
+  padding-bottom: 5px;
+  border-bottom: 0.5px solid var(--border);
+}
+.sec-label:first-of-type { margin-top: 0; }
+.items-wrap { display: flex; flex-wrap: wrap; gap: 7px; }
+
+/* ── draggable items ── */
+.drag-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: var(--radius);
+  border: 0.5px solid var(--border2);
+  background: var(--bg);
+  cursor: grab;
+  user-select: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  transition: opacity .15s, transform .1s, box-shadow .1s;
+}
+.drag-item:hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+.drag-item.dragging { opacity: .25; transform: none; cursor: grabbing; }
+.drag-item.placed   { opacity: .4; }
+
+.icon {
+  width: 20px; height: 20px;
+  border-radius: 5px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 700;
+  flex-shrink: 0;
+  letter-spacing: -.3px;
+}
+
+/* category colour tokens */
+.cat-purple { border-color: #AFA9EC; }
+.cat-purple .icon { background: #EEEDFE; color: #3C3489; }
+
+.cat-teal   { border-color: #5DCAA5; }
+.cat-teal   .icon { background: #E1F5EE; color: #085041; }
+
+.cat-coral  { border-color: #F0997B; }
+.cat-coral  .icon { background: #FAECE7; color: #712B13; }
+
+.cat-blue   { border-color: #85B7EB; }
+.cat-blue   .icon { background: #E6F1FB; color: #0C447C; }
+
+.cat-amber  { border-color: #EF9F27; }
+.cat-amber  .icon { background: #FAEEDA; color: #633806; }
+
+@media (prefers-color-scheme: dark) {
+  .cat-purple { border-color: #534AB7; }
+  .cat-purple .icon { background: #26215C; color: #CECBF6; }
+  .cat-teal   { border-color: #0F6E56; }
+  .cat-teal   .icon { background: #04342C; color: #9FE1CB; }
+  .cat-coral  { border-color: #993C1D; }
+  .cat-coral  .icon { background: #4A1B0C; color: #F5C4B3; }
+  .cat-blue   { border-color: #185FA5; }
+  .cat-blue   .icon { background: #042C53; color: #B5D4F4; }
+  .cat-amber  { border-color: #854F0B; }
+  .cat-amber  .icon { background: #412402; color: #FAC775; }
+}
+
+/* ── right panel — drop zones grid ── */
+.zones-panel {
+  background: var(--bg);
+  border: 0.5px solid var(--border2);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+}
+.zones-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@media (max-width: 600px) {
+  .zones-grid { grid-template-columns: 1fr; }
+}
+
+/* ── individual drop zone ── */
+.drop-zone {
+  min-height: 90px;
+  border: 1.5px dashed var(--border2);
+  border-radius: var(--radius-lg);
+  padding: 10px 11px;
+  transition: background .12s, border-color .12s, border-style .12s;
+  display: flex;
+  flex-direction: column;
+}
+.drop-zone.drag-over {
+  border-style: solid;
+  border-color: #378ADD;
+  background: rgba(55,138,221,.06);
+}
+
+.zone-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+.zone-dot {
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.zone-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text2);
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.zone-counter {
+  font-size: 10px;
+  color: var(--text3);
+  background: var(--bg2);
+  border: 0.5px solid var(--border);
+  border-radius: 100px;
+  padding: 1px 7px;
+  flex-shrink: 0;
+}
+
+.zone-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex: 1;
+}
+.empty-hint {
+  font-size: 11px;
+  color: var(--text3);
+  font-style: italic;
+  padding: 2px 0;
+  align-self: center;
+}
+
+/* zone accent colours (dot + hover tint) */
+.z1 .zone-dot  { background: #7F77DD; }
+.z1.drag-over  { background: rgba(127,119,221,.07); border-color: #534AB7; }
+
+.z2 .zone-dot  { background: #1D9E75; }
+.z2.drag-over  { background: rgba(29,158,117,.07); border-color: #0F6E56; }
+
+.z3 .zone-dot  { background: #D85A30; }
+.z3.drag-over  { background: rgba(216,90,48,.07);  border-color: #993C1D; }
+
+.z4 .zone-dot  { background: #378ADD; }
+.z4.drag-over  { background: rgba(55,138,221,.07); border-color: #185FA5; }
+
+.z5 .zone-dot  { background: #BA7517; }
+.z5.drag-over  { background: rgba(186,117,23,.07); border-color: #854F0B; }
+
+.z6 .zone-dot  { background: #D4537E; }
+.z6.drag-over  { background: rgba(212,83,126,.07); border-color: #993556; }
+
+.z7 .zone-dot  { background: #639922; }
+.z7.drag-over  { background: rgba(99,153,34,.07);  border-color: #3B6D11; }
+
+.z8 .zone-dot  { background: #888780; }
+.z8.drag-over  { background: rgba(136,135,128,.07);border-color: #5F5E5A; }
+
+.z9 .zone-dot  { background: #E24B4A; }
+.z9.drag-over  { background: rgba(226,75,74,.07);  border-color: #A32D2D; }
+
+.z10 .zone-dot { background: #5DCAA5; }
+.z10.drag-over { background: rgba(93,202,165,.07); border-color: #0F6E56; }
+
+/* ── chips (dropped items) ── */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px 4px 9px;
+  border-radius: var(--radius);
+  font-size: 11px;
+  font-weight: 500;
+  animation: popin .14s ease;
+}
+@keyframes popin {
+  from { transform: scale(.75); opacity: 0; }
+  to   { transform: scale(1);   opacity: 1; }
+}
+.chip-purple { background: #EEEDFE; color: #3C3489; }
+.chip-teal   { background: #E1F5EE; color: #085041; }
+.chip-coral  { background: #FAECE7; color: #712B13; }
+.chip-blue   { background: #E6F1FB; color: #0C447C; }
+.chip-amber  { background: #FAEEDA; color: #633806; }
+
+@media (prefers-color-scheme: dark) {
+  .chip-purple { background: #26215C; color: #CECBF6; }
+  .chip-teal   { background: #04342C; color: #9FE1CB; }
+  .chip-coral  { background: #4A1B0C; color: #F5C4B3; }
+  .chip-blue   { background: #042C53; color: #B5D4F4; }
+  .chip-amber  { background: #412402; color: #FAC775; }
+}
+
+.chip-x {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  color: inherit;
+  opacity: .5;
+  font-family: var(--font);
+  flex-shrink: 0;
+  line-height: 1;
+}
+.chip-x:hover { opacity: 1; background: rgba(0,0,0,.12); }
+
+/* ── legend ── */
+.legend {
+  max-width: 1160px;
+  margin: 14px auto 0;
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text2);
+}
+.legend-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+</style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<header>
+  <div>
+    <div class="title">Drag-and-drop playground</div>
+    <div class="subtitle">20 draggable elements · 10 drop zones · drag any element into any zone</div>
+  </div>
+  <div class="stats">
+    <div class="stat">Total: <b>20</b></div>
+    <div class="stat">Placed: <b id="statPlaced">0</b></div>
+    <div class="stat">Remaining: <b id="statRemain">20</b></div>
+    <button id="btnReset">Reset all</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ── Left: source elements ── -->
+  <div class="panel">
+    <div class="panel-title">Elements — drag these</div>
+
+    <div class="sec-label">Design</div>
+    <div class="items-wrap">
+      <div class="drag-item cat-purple" draggable="true" data-id="1" data-cat="purple" data-label="Typography"><span class="icon">Ty</span>Typography</div>
+      <div class="drag-item cat-purple" draggable="true" data-id="2" data-cat="purple" data-label="Colour"><span class="icon">Co</span>Colour</div>
+      <div class="drag-item cat-purple" draggable="true" data-id="3" data-cat="purple" data-label="Layout"><span class="icon">La</span>Layout</div>
+      <div class="drag-item cat-purple" draggable="true" data-id="4" data-cat="purple" data-label="Spacing"><span class="icon">Sp</span>Spacing</div>
+    </div>
+
+    <div class="sec-label">Engineering</div>
+    <div class="items-wrap">
+      <div class="drag-item cat-teal" draggable="true" data-id="5" data-cat="teal" data-label="Frontend"><span class="icon">Fe</span>Frontend</div>
+      <div class="drag-item cat-teal" draggable="true" data-id="6" data-cat="teal" data-label="Backend"><span class="icon">Be</span>Backend</div>
+      <div class="drag-item cat-teal" draggable="true" data-id="7" data-cat="teal" data-label="Database"><span class="icon">Db</span>Database</div>
+      <div class="drag-item cat-teal" draggable="true" data-id="8" data-cat="teal" data-label="DevOps"><span class="icon">Dv</span>DevOps</div>
+    </div>
+
+    <div class="sec-label">Product</div>
+    <div class="items-wrap">
+      <div class="drag-item cat-coral" draggable="true" data-id="9"  data-cat="coral" data-label="Research"><span class="icon">Re</span>Research</div>
+      <div class="drag-item cat-coral" draggable="true" data-id="10" data-cat="coral" data-label="Roadmap"><span class="icon">Rm</span>Roadmap</div>
+      <div class="drag-item cat-coral" draggable="true" data-id="11" data-cat="coral" data-label="Metrics"><span class="icon">Mx</span>Metrics</div>
+      <div class="drag-item cat-coral" draggable="true" data-id="12" data-cat="coral" data-label="Feedback"><span class="icon">Fb</span>Feedback</div>
+    </div>
+
+    <div class="sec-label">Marketing</div>
+    <div class="items-wrap">
+      <div class="drag-item cat-blue" draggable="true" data-id="13" data-cat="blue" data-label="SEO"><span class="icon">SE</span>SEO</div>
+      <div class="drag-item cat-blue" draggable="true" data-id="14" data-cat="blue" data-label="Content"><span class="icon">Cn</span>Content</div>
+      <div class="drag-item cat-blue" draggable="true" data-id="15" data-cat="blue" data-label="Campaigns"><span class="icon">Ca</span>Campaigns</div>
+      <div class="drag-item cat-blue" draggable="true" data-id="16" data-cat="blue" data-label="Analytics"><span class="icon">An</span>Analytics</div>
+    </div>
+
+    <div class="sec-label">Operations</div>
+    <div class="items-wrap">
+      <div class="drag-item cat-amber" draggable="true" data-id="17" data-cat="amber" data-label="Planning"><span class="icon">Pl</span>Planning</div>
+      <div class="drag-item cat-amber" draggable="true" data-id="18" data-cat="amber" data-label="Budget"><span class="icon">Bu</span>Budget</div>
+      <div class="drag-item cat-amber" draggable="true" data-id="19" data-cat="amber" data-label="Hiring"><span class="icon">Hi</span>Hiring</div>
+      <div class="drag-item cat-amber" draggable="true" data-id="20" data-cat="amber" data-label="Reporting"><span class="icon">Rp</span>Reporting</div>
+    </div>
+  </div>
+
+  <!-- ── Right: 10 drop zones ── -->
+  <div class="zones-panel">
+    <div class="panel-title">Drop zones — organise by priority or team</div>
+    <div class="zones-grid">
+
+      <div class="drop-zone z1" data-zone="z1">
+        <div class="zone-header">
+          <span class="zone-dot"></span>
+          <span class="zone-name">Critical — ship now</span>
+          <span class="zone-counter" id="cnt-z1">0</span>
+        </div>
+        <div class="zone-items" id="zi-z1"><span class="empty-hint">Drop here</span></div>
+      </div>
+
+      <div class="drop-zone z2" data-zone="z2">
+        <div class="zone-header">
+          <span class="zone-dot"></span>
+          <span class="zone-name">High priority</span>
+          <span class="zone-counter" id="cnt-z2">0</span>
+        </div>
+        <div class="zone-items" id="zi-z2"><span class="empty-hint">Drop here</span></div>
+      </div>
+
+      <div class="drop-zone z3" data-zone="z3">
+        <div class="zone-header">
+          <span class="zone-dot"></span>
+          <span class="zone-name">Medium priority</span>
+          <span class="zone-counter" id="cnt-z3">0</span>
+        </div>
+        <div class="zone-items" id="zi-z3"><span class="empty-hint">Drop here</span></div>
+      </div>
+
+      <div class="drop-zone z4" data-zone="z4">
+        <div class="zone-header">
+          <span class="zone-dot"></span>
+          <span class="zone-name">Low priority</span>
+          <span class="zone-counter" id="cnt-z4">0</span>
+        </div>
+        <div class="zone-items" id="zi-z4"><span class="empty-hint">Drop here</span></div>
+      </div>
+
+      <div class="drop-zone z5" data-zone="z5">
+        <div class="zone-header">
+          <span class="zone-dot"></span>
+          <span class="zone-name">Backlog</span>
+          <span class="zone-counter" id="cnt-z5">0</span>
+        </div>
+        <div class="zone-items" id="zi-z5"><span class="empty-hint">Drop here</span></div>
+      </div>
+
+      <div class="drop-zone z6" data-zone="z6">
+        <div class="zone-header">
+          <span class="zone-dot"></span>
+          <span class="zone-name">In progress</span>
+          <span class="zone-counter" id="cnt-z6">0</span>
+        </div>
+        <div class="zone-items" id="zi-z6"><span class="empty-hint">Drop here</span></div>
+      </div>
+
+      <div class="drop-zone z7" data-zone="z7">
+        <div class="zone-header">
+          <span class="zone-dot"></span>
+          <span class="zone-name">In review</span>
+          <span class="zone-counter" id="cnt-z7">0</span>
+        </div>
+        <div class="zone-items" id="zi-z7"><span class="empty-hint">Drop here</span></div>
+      </div>
+
+      <div class="drop-zone z8" data-zone="z8">
+        <div class="zone-header">
+          <span class="zone-dot"></span>
+          <span class="zone-name">On hold</span>
+          <span class="zone-counter" id="cnt-z8">0</span>
+        </div>
+        <div class="zone-items" id="zi-z8"><span class="empty-hint">Drop here</span></div>
+      </div>
+
+      <div class="drop-zone z9" data-zone="z9">
+        <div class="zone-header">
+          <span class="zone-dot"></span>
+          <span class="zone-name">Blocked</span>
+          <span class="zone-counter" id="cnt-z9">0</span>
+        </div>
+        <div class="zone-items" id="zi-z9"><span class="empty-hint">Drop here</span></div>
+      </div>
+
+      <div class="drop-zone z10" data-zone="z10">
+        <div class="zone-header">
+          <span class="zone-dot"></span>
+          <span class="zone-name">Done</span>
+          <span class="zone-counter" id="cnt-z10">0</span>
+        </div>
+        <div class="zone-items" id="zi-z10"><span class="empty-hint">Drop here</span></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ── Legend ── -->
+<div class="legend">
+  <div class="legend-item"><span class="legend-dot" style="background:#7F77DD"></span>Design</div>
+  <div class="legend-item"><span class="legend-dot" style="background:#1D9E75"></span>Engineering</div>
+  <div class="legend-item"><span class="legend-dot" style="background:#D85A30"></span>Product</div>
+  <div class="legend-item"><span class="legend-dot" style="background:#378ADD"></span>Marketing</div>
+  <div class="legend-item"><span class="legend-dot" style="background:#BA7517"></span>Operations</div>
+</div>
+
+<script>
+(function () {
+  var draggingId = null;
+  var placed = {};
+
+  function updateStats() {
+    var n = Object.keys(placed).length;
+    document.getElementById('statPlaced').textContent = n;
+    document.getElementById('statRemain').textContent = 20 - n;
+  }
+
+  function updateCounter(zoneId) {
+    var items = document.getElementById('zi-' + zoneId);
+    var chips = items ? items.querySelectorAll('.chip').length : 0;
+    var cnt = document.getElementById('cnt-' + zoneId);
+    if (cnt) cnt.textContent = chips;
+  }
+
+  function maybeHint(zoneId) {
+    var items = document.getElementById('zi-' + zoneId);
+    if (!items) return;
+    var chips = items.querySelectorAll('.chip');
+    var hint = items.querySelector('.empty-hint');
+    if (chips.length === 0 && !hint) {
+      var h = document.createElement('span');
+      h.className = 'empty-hint';
+      h.textContent = 'Drop here';
+      items.appendChild(h);
+    } else if (chips.length > 0 && hint) {
+      hint.remove();
+    }
+  }
+
+  function removeChip(id) {
+    var chip = document.querySelector('.chip[data-id="' + id + '"]');
+    if (!chip) return;
+    var zoneId = placed[id];
+    chip.remove();
+    delete placed[id];
+    var src = document.querySelector('.drag-item[data-id="' + id + '"]');
+    if (src) { src.classList.remove('placed', 'dragging'); src.style.opacity = ''; }
+    if (zoneId) { maybeHint(zoneId); updateCounter(zoneId); }
+    updateStats();
+  }
+
+  function dropIntoZone(zoneId, id, cat, label) {
+    if (placed[id]) {
+      var prevZone = placed[id];
+      var prevChip = document.querySelector('.chip[data-id="' + id + '"]');
+      if (prevChip) prevChip.remove();
+      maybeHint(prevZone);
+      updateCounter(prevZone);
+    }
+    placed[id] = zoneId;
+    var items = document.getElementById('zi-' + zoneId);
+    var hint = items.querySelector('.empty-hint');
+    if (hint) hint.remove();
+
+    var chip = document.createElement('span');
+    chip.className = 'chip chip-' + cat;
+    chip.dataset.id = id;
+    chip.innerHTML = label + '<button class="chip-x" title="Remove">&times;</button>';
+    chip.querySelector('.chip-x').addEventListener('click', function (e) {
+      e.stopPropagation();
+      removeChip(id);
+    });
+    items.appendChild(chip);
+
+    var src = document.querySelector('.drag-item[data-id="' + id + '"]');
+    if (src) src.classList.add('placed');
+
+    updateCounter(zoneId);
+    updateStats();
+  }
+
+  document.querySelectorAll('.drag-item').forEach(function (item) {
+    item.addEventListener('dragstart', function (e) {
+      draggingId = item.dataset.id;
+      item.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('application/json', JSON.stringify({
+        id: item.dataset.id,
+        cat: item.dataset.cat,
+        label: item.dataset.label
+      }));
+    });
+    item.addEventListener('dragend', function () {
+      item.classList.remove('dragging');
+      draggingId = null;
+    });
+  });
+
+  document.querySelectorAll('.drop-zone').forEach(function (zone) {
+    zone.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      zone.classList.add('drag-over');
+    });
+    zone.addEventListener('dragleave', function (e) {
+      if (!zone.contains(e.relatedTarget)) zone.classList.remove('drag-over');
+    });
+    zone.addEventListener('drop', function (e) {
+      e.preventDefault();
+      zone.classList.remove('drag-over');
+      var data;
+      try { data = JSON.parse(e.dataTransfer.getData('application/json')); } catch (err) { return; }
+      dropIntoZone(zone.dataset.zone, data.id, data.cat, data.label);
+    });
+  });
+
+  document.getElementById('btnReset').addEventListener('click', function () {
+    ['z1','z2','z3','z4','z5','z6','z7','z8','z9','z10'].forEach(function (zid) {
+      var items = document.getElementById('zi-' + zid);
+      items.innerHTML = '';
+      maybeHint(zid);
+      updateCounter(zid);
+    });
+    document.querySelectorAll('.drag-item').forEach(function (item) {
+      item.classList.remove('placed', 'dragging');
+      item.style.opacity = '';
+    });
+    placed = {};
+    updateStats();
+  });
+})();
+</script>
+</body>
+</html>
